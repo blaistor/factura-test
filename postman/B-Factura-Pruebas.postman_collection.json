@@ -1,0 +1,2351 @@
+{
+  "info": {
+    "name": "B-Factura API — Pruebas (sifen-test)",
+    "description": "Pruebas de la API de B-Factura contra la instalación de PRUEBAS (:4000, sifen-test). La primera solicitud verifica que el servidor sea de pruebas y, si no, detiene la corrida. La API key se carga en el entorno (variable apiKey); no va en la colección. Correr completa y en orden con el Collection Runner.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Fechas en hora de Paraguay (UTC-3), AAAA-MM-DD",
+          "const dia = (n) => new Date(Date.now() - 3 * 3600000 + n * 86400000).toISOString().slice(0, 10);",
+          "pm.collectionVariables.set('hoy', dia(0));",
+          "pm.collectionVariables.set('manana', dia(1));",
+          "pm.collectionVariables.set('en10dias', dia(10));",
+          "pm.collectionVariables.set('en30dias', dia(30));"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "0. Seguridad y conexión",
+      "item": [
+        {
+          "name": "Salud (sin clave) — debe ser PRUEBAS",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "",
+                  "const j = pm.response.json();",
+                  "pm.test('Servidor de PRUEBAS (ambientes = [\"test\"])', () => pm.expect(j.ambientes).to.eql(['test']));",
+                  "if (JSON.stringify(j.ambientes) !== '[\"test\"]') { console.error('NO es el servidor de pruebas: se detiene la corrida'); pm.execution.setNextRequest(null); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/salud",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "salud"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Sin API key → 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401', () => pm.response.to.have.status(401));",
+                  "pm.test('Mensaje: No autenticado', () => pm.expect(JSON.stringify(pm.response.json())).to.match(/No autenticado/i));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/documentos?q=x",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "x"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "API key inválida → 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401', () => pm.response.to.have.status(401));",
+                  "pm.test('Mensaje: API key inválida', () => pm.expect(JSON.stringify(pm.response.json())).to.match(/API key inválida/i));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "kh_clave_que_no_existe",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos?q=x",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "x"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "API key correcta → 200 lista",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('Devuelve una lista', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos?q=zzzz-sin-resultados",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "zzzz-sin-resultados"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Ruta inexistente → 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404', () => pm.response.to.have.status(404));",
+                  "pm.test('Mensaje: Ruta no encontrada', () => pm.expect(JSON.stringify(pm.response.json())).to.match(/Ruta no encontrada/i));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/no-existe",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "no-existe"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Factura — validaciones (no consumen número)",
+      "item": [
+        {
+          "name": "JSON mal formado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('4xx (rechazado)', () => pm.expect(pm.response.code).to.be.within(400, 499));",
+                  "console.log(pm.response.code, pm.response.text());"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"items\": [ {\"descripcion\": \"x\", ",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "JSON vacío",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400', () => pm.response.to.have.status(400));",
+                  "",
+                  "pm.test('Respuesta JSON con \"error\"', () => pm.expect(pm.response.json()).to.have.property('error'));",
+                  "pm.test('No consumió número (no trae id ni cdc)', () => { const j = pm.response.json(); pm.expect(j.id).to.be.undefined; pm.expect(j.cdc).to.be.undefined; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Ítem sin precio",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400', () => pm.response.to.have.status(400));",
+                  "",
+                  "pm.test('Respuesta JSON con \"error\"', () => pm.expect(pm.response.json()).to.have.property('error'));",
+                  "pm.test('No consumió número (no trae id ni cdc)', () => { const j = pm.response.json(); pm.expect(j.id).to.be.undefined; pm.expect(j.cdc).to.be.undefined; });",
+                  "pm.test('Mensaje: precioUnitario', () => pm.expect(JSON.stringify(pm.response.json())).to.match(/precioUnitario/i));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"receptor\": {\n    \"contribuyente\": true,\n    \"tipoOperacion\": 1,\n    \"ruc\": \"80069563\",\n    \"razonSocial\": \"TIPS S.A\",\n    \"direccion\": \"Asuncion\",\n    \"numeroCasa\": \"0\"\n  },\n  \"items\": [\n    {\n      \"descripcion\": \"x\",\n      \"cantidad\": 1,\n      \"tasaIva\": 10\n    }\n  ],\n  \"notificarMail\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Tasa de IVA inválida (7)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400', () => pm.response.to.have.status(400));",
+                  "",
+                  "pm.test('Respuesta JSON con \"error\"', () => pm.expect(pm.response.json()).to.have.property('error'));",
+                  "pm.test('No consumió número (no trae id ni cdc)', () => { const j = pm.response.json(); pm.expect(j.id).to.be.undefined; pm.expect(j.cdc).to.be.undefined; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"descripcion\": \"x\",\n      \"cantidad\": 1,\n      \"precioUnitario\": 1000,\n      \"tasaIva\": 7\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Crédito sin plazo ni vencimiento",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400', () => pm.response.to.have.status(400));",
+                  "",
+                  "pm.test('Respuesta JSON con \"error\"', () => pm.expect(pm.response.json()).to.have.property('error'));",
+                  "pm.test('No consumió número (no trae id ni cdc)', () => { const j = pm.response.json(); pm.expect(j.id).to.be.undefined; pm.expect(j.cdc).to.be.undefined; });",
+                  "pm.test('Mensaje: indique el plazo', () => pm.expect(JSON.stringify(pm.response.json())).to.match(/indique el plazo/i));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"receptor\": {\n    \"contribuyente\": true,\n    \"tipoOperacion\": 1,\n    \"ruc\": \"80069563\",\n    \"razonSocial\": \"TIPS S.A\",\n    \"direccion\": \"Asuncion\",\n    \"numeroCasa\": \"0\"\n  },\n  \"items\": [\n    {\n      \"descripcion\": \"Prueba Postman\",\n      \"cantidad\": 2,\n      \"precioUnitario\": 55000,\n      \"tasaIva\": 10\n    }\n  ],\n  \"condicion\": 2,\n  \"notificarMail\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Crédito: plazo y vencimiento no coinciden",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400', () => pm.response.to.have.status(400));",
+                  "",
+                  "pm.test('Respuesta JSON con \"error\"', () => pm.expect(pm.response.json()).to.have.property('error'));",
+                  "pm.test('No consumió número (no trae id ni cdc)', () => { const j = pm.response.json(); pm.expect(j.id).to.be.undefined; pm.expect(j.cdc).to.be.undefined; });",
+                  "pm.test('Mensaje: no coinciden', () => pm.expect(JSON.stringify(pm.response.json())).to.match(/no coinciden/i));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"receptor\": {\n    \"contribuyente\": true,\n    \"tipoOperacion\": 1,\n    \"ruc\": \"80069563\",\n    \"razonSocial\": \"TIPS S.A\",\n    \"direccion\": \"Asuncion\",\n    \"numeroCasa\": \"0\"\n  },\n  \"items\": [\n    {\n      \"descripcion\": \"Prueba Postman\",\n      \"cantidad\": 2,\n      \"precioUnitario\": 55000,\n      \"tasaIva\": 10\n    }\n  ],\n  \"condicion\": 2,\n  \"plazoDias\": 30,\n  \"vencimiento\": \"{{en10dias}}\",\n  \"notificarMail\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Crédito: vencimiento con formato DD/MM/AAAA",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400', () => pm.response.to.have.status(400));",
+                  "",
+                  "pm.test('Respuesta JSON con \"error\"', () => pm.expect(pm.response.json()).to.have.property('error'));",
+                  "pm.test('No consumió número (no trae id ni cdc)', () => { const j = pm.response.json(); pm.expect(j.id).to.be.undefined; pm.expect(j.cdc).to.be.undefined; });",
+                  "pm.test('Mensaje: AAAA-MM-DD', () => pm.expect(JSON.stringify(pm.response.json())).to.match(/AAAA-MM-DD/i));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"receptor\": {\n    \"contribuyente\": true,\n    \"tipoOperacion\": 1,\n    \"ruc\": \"80069563\",\n    \"razonSocial\": \"TIPS S.A\",\n    \"direccion\": \"Asuncion\",\n    \"numeroCasa\": \"0\"\n  },\n  \"items\": [\n    {\n      \"descripcion\": \"Prueba Postman\",\n      \"cantidad\": 2,\n      \"precioUnitario\": 55000,\n      \"tasaIva\": 10\n    }\n  ],\n  \"condicion\": 2,\n  \"vencimiento\": \"24/12/2026\",\n  \"notificarMail\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Caja inexistente (009-009)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('4xx', () => pm.expect(pm.response.code).to.be.within(400, 499));",
+                  "",
+                  "pm.test('Respuesta JSON con \"error\"', () => pm.expect(pm.response.json()).to.have.property('error'));",
+                  "pm.test('No consumió número (no trae id ni cdc)', () => { const j = pm.response.json(); pm.expect(j.id).to.be.undefined; pm.expect(j.cdc).to.be.undefined; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"receptor\": {\n    \"contribuyente\": true,\n    \"tipoOperacion\": 1,\n    \"ruc\": \"80069563\",\n    \"razonSocial\": \"TIPS S.A\",\n    \"direccion\": \"Asuncion\",\n    \"numeroCasa\": \"0\"\n  },\n  \"items\": [\n    {\n      \"descripcion\": \"Prueba Postman\",\n      \"cantidad\": 2,\n      \"precioUnitario\": 55000,\n      \"tasaIva\": 10\n    }\n  ],\n  \"establecimiento\": \"009\",\n  \"puntoExpedicion\": \"009\",\n  \"notificarMail\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "incluir con valor inválido → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400', () => pm.response.to.have.status(400));",
+                  "",
+                  "pm.test('Respuesta JSON con \"error\"', () => pm.expect(pm.response.json()).to.have.property('error'));",
+                  "pm.test('No consumió número (no trae id ni cdc)', () => { const j = pm.response.json(); pm.expect(j.id).to.be.undefined; pm.expect(j.cdc).to.be.undefined; });",
+                  "pm.test('Mensaje: incluir: valor no válido', () => pm.expect(JSON.stringify(pm.response.json())).to.match(/incluir: valor no válido/i));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos?incluir=pdf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos"
+              ],
+              "query": [
+                {
+                  "key": "incluir",
+                  "value": "pdf"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"receptor\": {\n    \"contribuyente\": true,\n    \"tipoOperacion\": 1,\n    \"ruc\": \"80069563\",\n    \"razonSocial\": \"TIPS S.A\",\n    \"direccion\": \"Asuncion\",\n    \"numeroCasa\": \"0\"\n  },\n  \"items\": [\n    {\n      \"descripcion\": \"Prueba Postman\",\n      \"cantidad\": 2,\n      \"precioUnitario\": 55000,\n      \"tasaIva\": 10\n    }\n  ],\n  \"notificarMail\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Facturas enviadas a sifen-test",
+      "item": [
+        {
+          "name": "Factura contado PYG (efectivo) + XML, KuDE y respuesta",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Creado', () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.test('Trae id, numeroCompleto y CDC de 44 dígitos', () => {",
+                  "  pm.expect(j.id).to.be.a('string');",
+                  "  pm.expect(j.numeroCompleto).to.match(/^\\d{3}-\\d{3}-\\d{7}$/);",
+                  "  pm.expect(j.cdc).to.match(/^\\d{44}$/);",
+                  "});",
+                  "pm.test('Tipo de documento 1', () => pm.expect(j.tipoDocumento).to.eql(1));",
+                  "pm.test('El CDC empieza con el tipo 01', () => pm.expect(j.cdc.slice(0, 2)).to.eql('01'));",
+                  "pm.test('No devuelve el XML ni datos internos', () => { pm.expect(j.xmlFirmado).to.be.undefined; pm.expect(j.datosJson).to.be.undefined; });",
+                  "pm.test('Estado esperado (aprobado o en lote)', () => pm.expect(j.estado).to.be.oneOf(['aprobado', 'aprobado_obs', 'en_lote']));",
+                  "if (['aprobado', 'aprobado_obs'].includes(j.estado)) pm.test('SIFEN aprobó en la misma solicitud (0260)', () => pm.expect(j.codigoRespuesta).to.eql('0260'));",
+                  "if (j.id) { pm.collectionVariables.set('facturaEstado', j.estado); pm.collectionVariables.set('facturaId', j.id); pm.collectionVariables.set('facturaNumero', j.numero); pm.collectionVariables.set('facturaNumeroCompleto', j.numeroCompleto); }",
+                  "console.log('factura', j.numeroCompleto, j.estado, j.codigoRespuesta, j.mensajeRespuesta);",
+                  "pm.test('Total 131.000', () => pm.expect(Number(j.totalGeneral)).to.eql(131000));",
+                  "pm.test('Trae enlaces a XML y KuDE', () => { pm.expect(j.enlaces.xml).to.eql('/api/documentos/' + j.id + '/xml'); pm.expect(j.enlaces.kude).to.eql('/api/documentos/' + j.id + '/kude'); });",
+                  "pm.test('XML firmado en la respuesta, con el CDC', () => { pm.expect(j.xml).to.include('Id=\"' + j.cdc + '\"'); pm.expect(j.xml).to.include('<Signature'); });",
+                  "pm.test('KuDE PDF en base64 (nombre = CDC)', () => { pm.expect(j.kude.nombre).to.eql(j.cdc + '.pdf'); pm.expect(j.kude.tipo).to.eql('application/pdf'); pm.expect(j.kude.base64.slice(0, 6)).to.eql('JVBERi'); });",
+                  "console.log('KuDE', j.kude && Math.round(j.kude.base64.length * 3 / 4), 'bytes');",
+                  "pm.test('Respuesta de SIFEN con 0260', () => pm.expect(j.respuestaSifen).to.include('0260'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos?incluir=xml,kude,respuesta",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos"
+              ],
+              "query": [
+                {
+                  "key": "incluir",
+                  "value": "xml,kude,respuesta"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"receptor\": {\n    \"contribuyente\": true,\n    \"tipoOperacion\": 1,\n    \"ruc\": \"80069563\",\n    \"razonSocial\": \"TIPS S.A\",\n    \"direccion\": \"Asuncion\",\n    \"numeroCasa\": \"0\"\n  },\n  \"items\": [\n    {\n      \"descripcion\": \"Prueba Postman\",\n      \"cantidad\": 2,\n      \"precioUnitario\": 55000,\n      \"tasaIva\": 10\n    },\n    {\n      \"descripcion\": \"Item IVA 5\",\n      \"cantidad\": 1,\n      \"precioUnitario\": 21000,\n      \"tasaIva\": 5\n    }\n  ],\n  \"enviar\": true,\n  \"notificarMail\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Esperar resultado — factura contado",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('esperaDe', 'factura');",
+                  "if (pm.collectionVariables.get(pm.variables.get('esperaDe') + 'Estado') !== 'en_lote') { console.log('Ya tiene resultado: no hace falta esperar'); pm.execution.skipRequest(); }",
+                  "if (pm.collectionVariables.get('intentos_' + pm.variables.get('esperaDe'))) setTimeout(() => {}, 10000);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const j = pm.response.json();",
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const n = Number(pm.collectionVariables.get('intentos_factura') || 0) + 1;",
+                  "console.log('factura intento', n, j.estado, j.codigoRespuesta, j.mensajeRespuesta);",
+                  "if (j.estado === 'en_lote' && n < 8) {",
+                  "  pm.collectionVariables.set('intentos_factura', n);",
+                  "  pm.execution.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "  pm.collectionVariables.unset('intentos_factura');",
+                  "  pm.test('SIFEN aprobó (0260)', () => { pm.expect(j.estado).to.be.oneOf(['aprobado', 'aprobado_obs']); pm.expect(j.codigoRespuesta).to.eql('0260'); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos/{{facturaId}}/enviar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos",
+                "{{facturaId}}",
+                "enviar"
+              ]
+            },
+            "description": "En lote: solo consulta el resultado (nunca reenvía). Se repite cada 10 s hasta 8 veces."
+          }
+        },
+        {
+          "name": "Factura crédito 30 días",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Creado', () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.test('Trae id, numeroCompleto y CDC de 44 dígitos', () => {",
+                  "  pm.expect(j.id).to.be.a('string');",
+                  "  pm.expect(j.numeroCompleto).to.match(/^\\d{3}-\\d{3}-\\d{7}$/);",
+                  "  pm.expect(j.cdc).to.match(/^\\d{44}$/);",
+                  "});",
+                  "pm.test('Tipo de documento 1', () => pm.expect(j.tipoDocumento).to.eql(1));",
+                  "pm.test('El CDC empieza con el tipo 01', () => pm.expect(j.cdc.slice(0, 2)).to.eql('01'));",
+                  "pm.test('No devuelve el XML ni datos internos', () => { pm.expect(j.xmlFirmado).to.be.undefined; pm.expect(j.datosJson).to.be.undefined; });",
+                  "pm.test('Estado esperado (aprobado o en lote)', () => pm.expect(j.estado).to.be.oneOf(['aprobado', 'aprobado_obs', 'en_lote']));",
+                  "if (['aprobado', 'aprobado_obs'].includes(j.estado)) pm.test('SIFEN aprobó en la misma solicitud (0260)', () => pm.expect(j.codigoRespuesta).to.eql('0260'));",
+                  "if (j.id) { pm.collectionVariables.set('creditoEstado', j.estado); pm.collectionVariables.set('creditoId', j.id); pm.collectionVariables.set('creditoNumero', j.numero); pm.collectionVariables.set('creditoNumeroCompleto', j.numeroCompleto); }",
+                  "console.log('credito', j.numeroCompleto, j.estado, j.codigoRespuesta, j.mensajeRespuesta);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"receptor\": {\n    \"contribuyente\": true,\n    \"tipoOperacion\": 1,\n    \"ruc\": \"80069563\",\n    \"razonSocial\": \"TIPS S.A\",\n    \"direccion\": \"Asuncion\",\n    \"numeroCasa\": \"0\"\n  },\n  \"items\": [\n    {\n      \"descripcion\": \"Prueba Postman\",\n      \"cantidad\": 2,\n      \"precioUnitario\": 55000,\n      \"tasaIva\": 10\n    }\n  ],\n  \"condicion\": 2,\n  \"plazoDias\": 30,\n  \"enviar\": true,\n  \"notificarMail\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Esperar resultado — factura crédito",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('esperaDe', 'credito');",
+                  "if (pm.collectionVariables.get(pm.variables.get('esperaDe') + 'Estado') !== 'en_lote') { console.log('Ya tiene resultado: no hace falta esperar'); pm.execution.skipRequest(); }",
+                  "if (pm.collectionVariables.get('intentos_' + pm.variables.get('esperaDe'))) setTimeout(() => {}, 10000);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const j = pm.response.json();",
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const n = Number(pm.collectionVariables.get('intentos_credito') || 0) + 1;",
+                  "console.log('credito intento', n, j.estado, j.codigoRespuesta, j.mensajeRespuesta);",
+                  "if (j.estado === 'en_lote' && n < 8) {",
+                  "  pm.collectionVariables.set('intentos_credito', n);",
+                  "  pm.execution.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "  pm.collectionVariables.unset('intentos_credito');",
+                  "  pm.test('SIFEN aprobó (0260)', () => { pm.expect(j.estado).to.be.oneOf(['aprobado', 'aprobado_obs']); pm.expect(j.codigoRespuesta).to.eql('0260'); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos/{{creditoId}}/enviar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos",
+                "{{creditoId}}",
+                "enviar"
+              ]
+            },
+            "description": "En lote: solo consulta el resultado (nunca reenvía). Se repite cada 10 s hasta 8 veces."
+          }
+        },
+        {
+          "name": "Detalle factura crédito: plazo y vencimiento guardados",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "",
+                  "const d = pm.response.json().datos;",
+                  "pm.test('Condición crédito, 30 días', () => { pm.expect(d.condicion).to.eql(2); pm.expect(d.plazoDias).to.eql(30); pm.expect(d.plazoCredito).to.eql('30 días'); });",
+                  "pm.test('Vencimiento = hoy + 30', () => pm.expect(d.vencimiento).to.eql(pm.collectionVariables.get('en30dias')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos/{{creditoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos",
+                "{{creditoId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "XML factura crédito: iCondOpe 2 y dPlazoCre",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "",
+                  "const x = pm.response.text();",
+                  "pm.test('iCondOpe 2', () => pm.expect(x).to.include('<iCondOpe>2</iCondOpe>'));",
+                  "pm.test('iCondCred 1 y dPlazoCre \"30 días\"', () => { pm.expect(x).to.include('<iCondCred>1</iCondCred>'); pm.expect(x).to.include('<dPlazoCre>30 días</dPlazoCre>'); });",
+                  "pm.test('Firmado', () => pm.expect(x).to.include('Signature'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos/{{creditoId}}/xml",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos",
+                "{{creditoId}}",
+                "xml"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Factura USD con tarjeta de crédito",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Creado', () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.test('Trae id, numeroCompleto y CDC de 44 dígitos', () => {",
+                  "  pm.expect(j.id).to.be.a('string');",
+                  "  pm.expect(j.numeroCompleto).to.match(/^\\d{3}-\\d{3}-\\d{7}$/);",
+                  "  pm.expect(j.cdc).to.match(/^\\d{44}$/);",
+                  "});",
+                  "pm.test('Tipo de documento 1', () => pm.expect(j.tipoDocumento).to.eql(1));",
+                  "pm.test('El CDC empieza con el tipo 01', () => pm.expect(j.cdc.slice(0, 2)).to.eql('01'));",
+                  "pm.test('No devuelve el XML ni datos internos', () => { pm.expect(j.xmlFirmado).to.be.undefined; pm.expect(j.datosJson).to.be.undefined; });",
+                  "pm.test('Estado esperado (aprobado o en lote)', () => pm.expect(j.estado).to.be.oneOf(['aprobado', 'aprobado_obs', 'en_lote']));",
+                  "if (['aprobado', 'aprobado_obs'].includes(j.estado)) pm.test('SIFEN aprobó en la misma solicitud (0260)', () => pm.expect(j.codigoRespuesta).to.eql('0260'));",
+                  "if (j.id) { pm.collectionVariables.set('usdEstado', j.estado); pm.collectionVariables.set('usdId', j.id); pm.collectionVariables.set('usdNumero', j.numero); pm.collectionVariables.set('usdNumeroCompleto', j.numeroCompleto); }",
+                  "console.log('usd', j.numeroCompleto, j.estado, j.codigoRespuesta, j.mensajeRespuesta);",
+                  "pm.test('Total 25,08 USD (precio sin redondear)', () => pm.expect(Number(j.totalGeneral)).to.eql(25.08));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"receptor\": {\n    \"contribuyente\": true,\n    \"tipoOperacion\": 1,\n    \"ruc\": \"80069563\",\n    \"razonSocial\": \"TIPS S.A\",\n    \"direccion\": \"Asuncion\",\n    \"numeroCasa\": \"0\"\n  },\n  \"moneda\": \"USD\",\n  \"tipoCambio\": 7300,\n  \"pago\": {\n    \"tipo\": 3,\n    \"tarjeta\": {\n      \"denominacion\": 1,\n      \"forma\": 1\n    }\n  },\n  \"items\": [\n    {\n      \"descripcion\": \"Servicio en dolares\",\n      \"cantidad\": 8,\n      \"precioUnitario\": 3.135,\n      \"tasaIva\": 10\n    }\n  ],\n  \"enviar\": true,\n  \"notificarMail\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Esperar resultado — factura USD",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('esperaDe', 'usd');",
+                  "if (pm.collectionVariables.get(pm.variables.get('esperaDe') + 'Estado') !== 'en_lote') { console.log('Ya tiene resultado: no hace falta esperar'); pm.execution.skipRequest(); }",
+                  "if (pm.collectionVariables.get('intentos_' + pm.variables.get('esperaDe'))) setTimeout(() => {}, 10000);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const j = pm.response.json();",
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const n = Number(pm.collectionVariables.get('intentos_usd') || 0) + 1;",
+                  "console.log('usd intento', n, j.estado, j.codigoRespuesta, j.mensajeRespuesta);",
+                  "if (j.estado === 'en_lote' && n < 8) {",
+                  "  pm.collectionVariables.set('intentos_usd', n);",
+                  "  pm.execution.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "  pm.collectionVariables.unset('intentos_usd');",
+                  "  pm.test('SIFEN aprobó (0260)', () => { pm.expect(j.estado).to.be.oneOf(['aprobado', 'aprobado_obs']); pm.expect(j.codigoRespuesta).to.eql('0260'); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos/{{usdId}}/enviar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos",
+                "{{usdId}}",
+                "enviar"
+              ]
+            },
+            "description": "En lote: solo consulta el resultado (nunca reenvía). Se repite cada 10 s hasta 8 veces."
+          }
+        },
+        {
+          "name": "Número repetido del ERP → 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409', () => pm.response.to.have.status(409));",
+                  "",
+                  "const j = pm.response.json();",
+                  "pm.test('Devuelve la factura existente (id, estado, cdc)', () => pm.expect(JSON.stringify(j)).to.include(pm.collectionVariables.get('facturaId')));",
+                  "console.log(JSON.stringify(j));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"receptor\": {\n    \"contribuyente\": true,\n    \"tipoOperacion\": 1,\n    \"ruc\": \"80069563\",\n    \"razonSocial\": \"TIPS S.A\",\n    \"direccion\": \"Asuncion\",\n    \"numeroCasa\": \"0\"\n  },\n  \"items\": [\n    {\n      \"descripcion\": \"Prueba Postman\",\n      \"cantidad\": 2,\n      \"precioUnitario\": 55000,\n      \"tasaIva\": 10\n    }\n  ],\n  \"numero\": {{facturaNumero}},\n  \"notificarMail\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Notas de crédito",
+      "item": [
+        {
+          "name": "Acreditable de la factura contado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "",
+                  "const j = pm.response.json();",
+                  "console.log(JSON.stringify(j).slice(0, 600));",
+                  "pm.test('Disponible 131.000, nada acreditado', () => { pm.expect(j.disponible).to.eql(131000); pm.expect(j.acreditado).to.eql(0); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos/{{facturaId}}/acreditable",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos",
+                "{{facturaId}}",
+                "acreditable"
+              ]
+            }
+          }
+        },
+        {
+          "name": "NC sin factura de origen → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400', () => pm.response.to.have.status(400));",
+                  "",
+                  "pm.test('Respuesta JSON con \"error\"', () => pm.expect(pm.response.json()).to.have.property('error'));",
+                  "pm.test('No consumió número (no trae id ni cdc)', () => { const j = pm.response.json(); pm.expect(j.id).to.be.undefined; pm.expect(j.cdc).to.be.undefined; });",
+                  "pm.test('Mensaje: Indique la factura que se acredita', () => pm.expect(JSON.stringify(pm.response.json())).to.match(/Indique la factura que se acredita/i));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos/notas-credito",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos",
+                "notas-credito"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"motivo\": 2,\n  \"notificarMail\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NC motivo inválido (9) → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400', () => pm.response.to.have.status(400));",
+                  "",
+                  "pm.test('Respuesta JSON con \"error\"', () => pm.expect(pm.response.json()).to.have.property('error'));",
+                  "pm.test('No consumió número (no trae id ni cdc)', () => { const j = pm.response.json(); pm.expect(j.id).to.be.undefined; pm.expect(j.cdc).to.be.undefined; });",
+                  "pm.test('Mensaje: Motivo inválido', () => pm.expect(JSON.stringify(pm.response.json())).to.match(/Motivo inválido/i));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos/notas-credito",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos",
+                "notas-credito"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"documentoOrigenId\": \"{{facturaId}}\",\n  \"motivo\": 9\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NC que supera lo facturado → 4xx",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('4xx', () => pm.expect(pm.response.code).to.be.within(400, 499));",
+                  "",
+                  "pm.test('Respuesta JSON con \"error\"', () => pm.expect(pm.response.json()).to.have.property('error'));",
+                  "pm.test('No consumió número (no trae id ni cdc)', () => { const j = pm.response.json(); pm.expect(j.id).to.be.undefined; pm.expect(j.cdc).to.be.undefined; });",
+                  "console.log(pm.response.text());"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos/notas-credito",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos",
+                "notas-credito"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"documentoOrigenId\": \"{{facturaId}}\",\n  \"motivo\": 2,\n  \"items\": [\n    {\n      \"indice\": 0,\n      \"cantidad\": 5\n    }\n  ],\n  \"notificarMail\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NC parcial: devolución de 1 unidad",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Creado', () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.test('Trae id, numeroCompleto y CDC de 44 dígitos', () => {",
+                  "  pm.expect(j.id).to.be.a('string');",
+                  "  pm.expect(j.numeroCompleto).to.match(/^\\d{3}-\\d{3}-\\d{7}$/);",
+                  "  pm.expect(j.cdc).to.match(/^\\d{44}$/);",
+                  "});",
+                  "pm.test('Tipo de documento 5', () => pm.expect(j.tipoDocumento).to.eql(5));",
+                  "pm.test('El CDC empieza con el tipo 05', () => pm.expect(j.cdc.slice(0, 2)).to.eql('05'));",
+                  "pm.test('No devuelve el XML ni datos internos', () => { pm.expect(j.xmlFirmado).to.be.undefined; pm.expect(j.datosJson).to.be.undefined; });",
+                  "pm.test('Estado esperado (aprobado o en lote)', () => pm.expect(j.estado).to.be.oneOf(['aprobado', 'aprobado_obs', 'en_lote']));",
+                  "if (['aprobado', 'aprobado_obs'].includes(j.estado)) pm.test('SIFEN aprobó en la misma solicitud (0260)', () => pm.expect(j.codigoRespuesta).to.eql('0260'));",
+                  "if (j.id) { pm.collectionVariables.set('ncEstado', j.estado); pm.collectionVariables.set('ncId', j.id); pm.collectionVariables.set('ncNumero', j.numero); pm.collectionVariables.set('ncNumeroCompleto', j.numeroCompleto); }",
+                  "console.log('nc', j.numeroCompleto, j.estado, j.codigoRespuesta, j.mensajeRespuesta);",
+                  "pm.test('Total 55.000', () => pm.expect(Number(j.totalGeneral)).to.eql(55000));",
+                  "pm.test('Trae enlaces a XML y KuDE', () => { pm.expect(j.enlaces.xml).to.eql('/api/documentos/' + j.id + '/xml'); pm.expect(j.enlaces.kude).to.eql('/api/documentos/' + j.id + '/kude'); });",
+                  "pm.test('Sin XML (no se pidió)', () => pm.expect(j.xml).to.be.undefined);",
+                  "pm.test('KuDE PDF en base64 (nombre = CDC)', () => { pm.expect(j.kude.nombre).to.eql(j.cdc + '.pdf'); pm.expect(j.kude.tipo).to.eql('application/pdf'); pm.expect(j.kude.base64.slice(0, 6)).to.eql('JVBERi'); });",
+                  "console.log('KuDE', j.kude && Math.round(j.kude.base64.length * 3 / 4), 'bytes');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos/notas-credito",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos",
+                "notas-credito"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"documentoOrigenId\": \"{{facturaId}}\",\n  \"motivo\": 2,\n  \"items\": [\n    {\n      \"indice\": 0,\n      \"cantidad\": 1\n    }\n  ],\n  \"enviar\": true,\n  \"notificarMail\": false,\n  \"incluir\": [\n    \"kude\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Esperar resultado — NC parcial",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('esperaDe', 'nc');",
+                  "if (pm.collectionVariables.get(pm.variables.get('esperaDe') + 'Estado') !== 'en_lote') { console.log('Ya tiene resultado: no hace falta esperar'); pm.execution.skipRequest(); }",
+                  "if (pm.collectionVariables.get('intentos_' + pm.variables.get('esperaDe'))) setTimeout(() => {}, 10000);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const j = pm.response.json();",
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const n = Number(pm.collectionVariables.get('intentos_nc') || 0) + 1;",
+                  "console.log('nc intento', n, j.estado, j.codigoRespuesta, j.mensajeRespuesta);",
+                  "if (j.estado === 'en_lote' && n < 8) {",
+                  "  pm.collectionVariables.set('intentos_nc', n);",
+                  "  pm.execution.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "  pm.collectionVariables.unset('intentos_nc');",
+                  "  pm.test('SIFEN aprobó (0260)', () => { pm.expect(j.estado).to.be.oneOf(['aprobado', 'aprobado_obs']); pm.expect(j.codigoRespuesta).to.eql('0260'); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos/{{ncId}}/enviar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos",
+                "{{ncId}}",
+                "enviar"
+              ]
+            },
+            "description": "En lote: solo consulta el resultado (nunca reenvía). Se repite cada 10 s hasta 8 veces."
+          }
+        },
+        {
+          "name": "Saldo después de la NC",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "",
+                  "const j = pm.response.json();",
+                  "console.log(JSON.stringify(j).slice(0, 600));",
+                  "pm.test('Disponible 76.000 (acreditado 55.000)', () => { pm.expect(j.disponible).to.eql(76000); pm.expect(j.acreditado).to.eql(55000); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos/{{facturaId}}/acreditable",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos",
+                "{{facturaId}}",
+                "acreditable"
+              ]
+            }
+          }
+        },
+        {
+          "name": "NC sobre factura preimpresa (documentoImpreso)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Creado', () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.test('Trae id, numeroCompleto y CDC de 44 dígitos', () => {",
+                  "  pm.expect(j.id).to.be.a('string');",
+                  "  pm.expect(j.numeroCompleto).to.match(/^\\d{3}-\\d{3}-\\d{7}$/);",
+                  "  pm.expect(j.cdc).to.match(/^\\d{44}$/);",
+                  "});",
+                  "pm.test('Tipo de documento 5', () => pm.expect(j.tipoDocumento).to.eql(5));",
+                  "pm.test('El CDC empieza con el tipo 05', () => pm.expect(j.cdc.slice(0, 2)).to.eql('05'));",
+                  "pm.test('No devuelve el XML ni datos internos', () => { pm.expect(j.xmlFirmado).to.be.undefined; pm.expect(j.datosJson).to.be.undefined; });",
+                  "pm.test('Estado esperado (aprobado o en lote)', () => pm.expect(j.estado).to.be.oneOf(['aprobado', 'aprobado_obs', 'en_lote']));",
+                  "if (['aprobado', 'aprobado_obs'].includes(j.estado)) pm.test('SIFEN aprobó en la misma solicitud (0260)', () => pm.expect(j.codigoRespuesta).to.eql('0260'));",
+                  "if (j.id) { pm.collectionVariables.set('ncImpresaEstado', j.estado); pm.collectionVariables.set('ncImpresaId', j.id); pm.collectionVariables.set('ncImpresaNumero', j.numero); pm.collectionVariables.set('ncImpresaNumeroCompleto', j.numeroCompleto); }",
+                  "console.log('ncImpresa', j.numeroCompleto, j.estado, j.codigoRespuesta, j.mensajeRespuesta);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos/notas-credito",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos",
+                "notas-credito"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"documentoImpreso\": {\n    \"timbrado\": \"15012345\",\n    \"establecimiento\": \"001\",\n    \"puntoExpedicion\": \"002\",\n    \"numero\": 4567,\n    \"fecha\": \"2025-12-20\"\n  },\n  \"motivo\": 3,\n  \"receptor\": {\n    \"contribuyente\": true,\n    \"tipoOperacion\": 1,\n    \"ruc\": \"80069563\",\n    \"razonSocial\": \"TIPS S.A\",\n    \"direccion\": \"Asuncion\",\n    \"numeroCasa\": \"0\"\n  },\n  \"items\": [\n    {\n      \"descripcion\": \"Descuento sobre factura preimpresa\",\n      \"cantidad\": 1,\n      \"precioUnitario\": 11000,\n      \"tasaIva\": 10\n    }\n  ],\n  \"enviar\": true,\n  \"notificarMail\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Esperar resultado — NC preimpresa",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('esperaDe', 'ncImpresa');",
+                  "if (pm.collectionVariables.get(pm.variables.get('esperaDe') + 'Estado') !== 'en_lote') { console.log('Ya tiene resultado: no hace falta esperar'); pm.execution.skipRequest(); }",
+                  "if (pm.collectionVariables.get('intentos_' + pm.variables.get('esperaDe'))) setTimeout(() => {}, 10000);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const j = pm.response.json();",
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const n = Number(pm.collectionVariables.get('intentos_ncImpresa') || 0) + 1;",
+                  "console.log('ncImpresa intento', n, j.estado, j.codigoRespuesta, j.mensajeRespuesta);",
+                  "if (j.estado === 'en_lote' && n < 8) {",
+                  "  pm.collectionVariables.set('intentos_ncImpresa', n);",
+                  "  pm.execution.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "  pm.collectionVariables.unset('intentos_ncImpresa');",
+                  "  pm.test('SIFEN aprobó (0260)', () => { pm.expect(j.estado).to.be.oneOf(['aprobado', 'aprobado_obs']); pm.expect(j.codigoRespuesta).to.eql('0260'); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos/{{ncImpresaId}}/enviar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos",
+                "{{ncImpresaId}}",
+                "enviar"
+              ]
+            },
+            "description": "En lote: solo consulta el resultado (nunca reenvía). Se repite cada 10 s hasta 8 veces."
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Notas de remisión",
+      "item": [
+        {
+          "name": "NR por venta sin factura ni fecha prevista → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400', () => pm.response.to.have.status(400));",
+                  "",
+                  "pm.test('Respuesta JSON con \"error\"', () => pm.expect(pm.response.json()).to.have.property('error'));",
+                  "pm.test('No consumió número (no trae id ni cdc)', () => { const j = pm.response.json(); pm.expect(j.id).to.be.undefined; pm.expect(j.cdc).to.be.undefined; });",
+                  "pm.test('Mensaje: fecha prevista', () => pm.expect(JSON.stringify(pm.response.json())).to.match(/fecha prevista/i));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos/remisiones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos",
+                "remisiones"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"receptor\": {\n    \"contribuyente\": true,\n    \"tipoOperacion\": 1,\n    \"ruc\": \"80069563\",\n    \"razonSocial\": \"TIPS S.A\",\n    \"direccion\": \"Asuncion\",\n    \"numeroCasa\": \"0\"\n  },\n  \"items\": [\n    {\n      \"descripcion\": \"Mercaderia\",\n      \"cantidad\": 3\n    }\n  ],\n  \"motivo\": 1,\n  \"kmRecorridos\": 400,\n  \"traslado\": {\n    \"tipoTransporte\": 1,\n    \"modalidad\": 1,\n    \"responsableFlete\": 5,\n    \"fechaInicio\": \"{{hoy}}\",\n    \"fechaFin\": \"{{manana}}\",\n    \"entrega\": {\n      \"direccion\": \"AVDA. MARISCAL LOPEZ\",\n      \"numeroCasa\": \"1500\",\n      \"departamentoCodigo\": 1,\n      \"departamentoDesc\": \"CAPITAL\",\n      \"ciudadCodigo\": 1,\n      \"ciudadDesc\": \"ASUNCION (DISTRITO)\"\n    },\n    \"vehiculo\": {\n      \"tipo\": \"CAMION\",\n      \"marca\": \"MERCEDES\",\n      \"tipoIdentificacion\": 2,\n      \"numero\": \"ABC123\"\n    },\n    \"transportista\": {\n      \"contribuyente\": true,\n      \"nombre\": \"ESPINOLA FLEITAS LUIS ERNESTO\",\n      \"ruc\": \"3479296\",\n      \"dv\": 1,\n      \"domicilioFiscal\": \"CARLOS ANTONIO LOPEZ 2157, SALTO DEL GUAIRA\",\n      \"chofer\": {\n        \"documento\": \"3000000\",\n        \"nombre\": \"HERMINIO BAEZ RIOS\",\n        \"direccion\": \"SALTO DEL GUAIRA\"\n      }\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NR con fin del traslado antes del inicio → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400', () => pm.response.to.have.status(400));",
+                  "",
+                  "pm.test('Respuesta JSON con \"error\"', () => pm.expect(pm.response.json()).to.have.property('error'));",
+                  "pm.test('No consumió número (no trae id ni cdc)', () => { const j = pm.response.json(); pm.expect(j.id).to.be.undefined; pm.expect(j.cdc).to.be.undefined; });",
+                  "pm.test('Mensaje: anterior al inicio', () => pm.expect(JSON.stringify(pm.response.json())).to.match(/anterior al inicio/i));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos/remisiones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos",
+                "remisiones"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"documentoOrigenId\": \"{{facturaId}}\",\n  \"motivo\": 1,\n  \"kmRecorridos\": 400,\n  \"traslado\": {\n    \"tipoTransporte\": 1,\n    \"modalidad\": 1,\n    \"responsableFlete\": 5,\n    \"fechaInicio\": \"{{manana}}\",\n    \"fechaFin\": \"{{hoy}}\",\n    \"entrega\": {\n      \"direccion\": \"AVDA. MARISCAL LOPEZ\",\n      \"numeroCasa\": \"1500\",\n      \"departamentoCodigo\": 1,\n      \"departamentoDesc\": \"CAPITAL\",\n      \"ciudadCodigo\": 1,\n      \"ciudadDesc\": \"ASUNCION (DISTRITO)\"\n    },\n    \"vehiculo\": {\n      \"tipo\": \"CAMION\",\n      \"marca\": \"MERCEDES\",\n      \"tipoIdentificacion\": 2,\n      \"numero\": \"ABC123\"\n    },\n    \"transportista\": {\n      \"contribuyente\": true,\n      \"nombre\": \"ESPINOLA FLEITAS LUIS ERNESTO\",\n      \"ruc\": \"3479296\",\n      \"dv\": 1,\n      \"domicilioFiscal\": \"CARLOS ANTONIO LOPEZ 2157, SALTO DEL GUAIRA\",\n      \"chofer\": {\n        \"documento\": \"3000000\",\n        \"nombre\": \"HERMINIO BAEZ RIOS\",\n        \"direccion\": \"SALTO DEL GUAIRA\"\n      }\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NR sin destinatario ni ítems → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400', () => pm.response.to.have.status(400));",
+                  "",
+                  "pm.test('Respuesta JSON con \"error\"', () => pm.expect(pm.response.json()).to.have.property('error'));",
+                  "pm.test('No consumió número (no trae id ni cdc)', () => { const j = pm.response.json(); pm.expect(j.id).to.be.undefined; pm.expect(j.cdc).to.be.undefined; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos/remisiones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos",
+                "remisiones"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"motivo\": 7,\n  \"kmRecorridos\": 10,\n  \"traslado\": {\n    \"tipoTransporte\": 1,\n    \"modalidad\": 1,\n    \"responsableFlete\": 5,\n    \"fechaInicio\": \"{{hoy}}\",\n    \"fechaFin\": \"{{manana}}\",\n    \"entrega\": {\n      \"direccion\": \"AVDA. MARISCAL LOPEZ\",\n      \"numeroCasa\": \"1500\",\n      \"departamentoCodigo\": 1,\n      \"departamentoDesc\": \"CAPITAL\",\n      \"ciudadCodigo\": 1,\n      \"ciudadDesc\": \"ASUNCION (DISTRITO)\"\n    },\n    \"vehiculo\": {\n      \"tipo\": \"CAMION\",\n      \"marca\": \"MERCEDES\",\n      \"tipoIdentificacion\": 2,\n      \"numero\": \"ABC123\"\n    },\n    \"transportista\": {\n      \"contribuyente\": true,\n      \"nombre\": \"ESPINOLA FLEITAS LUIS ERNESTO\",\n      \"ruc\": \"3479296\",\n      \"dv\": 1,\n      \"domicilioFiscal\": \"CARLOS ANTONIO LOPEZ 2157, SALTO DEL GUAIRA\",\n      \"chofer\": {\n        \"documento\": \"3000000\",\n        \"nombre\": \"HERMINIO BAEZ RIOS\",\n        \"direccion\": \"SALTO DEL GUAIRA\"\n      }\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NR entre locales a otro RUC → 400 (SIFEN daría 2606)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400', () => pm.response.to.have.status(400));",
+                  "",
+                  "pm.test('Respuesta JSON con \"error\"', () => pm.expect(pm.response.json()).to.have.property('error'));",
+                  "pm.test('No consumió número (no trae id ni cdc)', () => { const j = pm.response.json(); pm.expect(j.id).to.be.undefined; pm.expect(j.cdc).to.be.undefined; });",
+                  "pm.test('Mensaje: misma empresa', () => pm.expect(JSON.stringify(pm.response.json())).to.match(/misma empresa/i));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos/remisiones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos",
+                "remisiones"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"receptor\": {\n    \"contribuyente\": true,\n    \"tipoOperacion\": 1,\n    \"ruc\": \"80069563\",\n    \"razonSocial\": \"TIPS S.A\",\n    \"direccion\": \"Asuncion\",\n    \"numeroCasa\": \"0\",\n    \"departamentoCodigo\": 1,\n    \"departamentoDesc\": \"CAPITAL\",\n    \"ciudadCodigo\": 1,\n    \"ciudadDesc\": \"ASUNCION (DISTRITO)\"\n  },\n  \"items\": [\n    {\n      \"descripcion\": \"Cajas\",\n      \"cantidad\": 1\n    }\n  ],\n  \"motivo\": 7,\n  \"kmRecorridos\": 25,\n  \"traslado\": {\n    \"tipoTransporte\": 1,\n    \"modalidad\": 1,\n    \"responsableFlete\": 5,\n    \"fechaInicio\": \"{{hoy}}\",\n    \"fechaFin\": \"{{manana}}\",\n    \"entrega\": {\n      \"direccion\": \"AVDA. MARISCAL LOPEZ\",\n      \"numeroCasa\": \"1500\",\n      \"departamentoCodigo\": 1,\n      \"departamentoDesc\": \"CAPITAL\",\n      \"ciudadCodigo\": 1,\n      \"ciudadDesc\": \"ASUNCION (DISTRITO)\"\n    },\n    \"vehiculo\": {\n      \"tipo\": \"CAMION\",\n      \"marca\": \"MERCEDES\",\n      \"tipoIdentificacion\": 2,\n      \"numero\": \"ABC123\"\n    },\n    \"transportista\": {\n      \"contribuyente\": true,\n      \"nombre\": \"ESPINOLA FLEITAS LUIS ERNESTO\",\n      \"ruc\": \"3479296\",\n      \"dv\": 1,\n      \"domicilioFiscal\": \"CARLOS ANTONIO LOPEZ 2157, SALTO DEL GUAIRA\",\n      \"chofer\": {\n        \"documento\": \"3000000\",\n        \"nombre\": \"HERMINIO BAEZ RIOS\",\n        \"direccion\": \"SALTO DEL GUAIRA\"\n      }\n    }\n  },\n  \"enviar\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "NR por venta de la factura contado + XML y KuDE",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Creado', () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.test('Trae id, numeroCompleto y CDC de 44 dígitos', () => {",
+                  "  pm.expect(j.id).to.be.a('string');",
+                  "  pm.expect(j.numeroCompleto).to.match(/^\\d{3}-\\d{3}-\\d{7}$/);",
+                  "  pm.expect(j.cdc).to.match(/^\\d{44}$/);",
+                  "});",
+                  "pm.test('Tipo de documento 7', () => pm.expect(j.tipoDocumento).to.eql(7));",
+                  "pm.test('El CDC empieza con el tipo 07', () => pm.expect(j.cdc.slice(0, 2)).to.eql('07'));",
+                  "pm.test('No devuelve el XML ni datos internos', () => { pm.expect(j.xmlFirmado).to.be.undefined; pm.expect(j.datosJson).to.be.undefined; });",
+                  "pm.test('Estado esperado (aprobado o en lote)', () => pm.expect(j.estado).to.be.oneOf(['aprobado', 'aprobado_obs', 'en_lote']));",
+                  "if (['aprobado', 'aprobado_obs'].includes(j.estado)) pm.test('SIFEN aprobó en la misma solicitud (0260)', () => pm.expect(j.codigoRespuesta).to.eql('0260'));",
+                  "if (j.id) { pm.collectionVariables.set('nrEstado', j.estado); pm.collectionVariables.set('nrId', j.id); pm.collectionVariables.set('nrNumero', j.numero); pm.collectionVariables.set('nrNumeroCompleto', j.numeroCompleto); }",
+                  "console.log('nr', j.numeroCompleto, j.estado, j.codigoRespuesta, j.mensajeRespuesta);",
+                  "",
+                  "pm.test('Trae enlaces a XML y KuDE', () => { pm.expect(j.enlaces.xml).to.eql('/api/documentos/' + j.id + '/xml'); pm.expect(j.enlaces.kude).to.eql('/api/documentos/' + j.id + '/kude'); });",
+                  "pm.test('XML firmado en la respuesta, con el CDC', () => { pm.expect(j.xml).to.include('Id=\"' + j.cdc + '\"'); pm.expect(j.xml).to.include('<Signature'); });",
+                  "pm.test('KuDE PDF en base64 (nombre = CDC)', () => { pm.expect(j.kude.nombre).to.eql(j.cdc + '.pdf'); pm.expect(j.kude.tipo).to.eql('application/pdf'); pm.expect(j.kude.base64.slice(0, 6)).to.eql('JVBERi'); });",
+                  "console.log('KuDE', j.kude && Math.round(j.kude.base64.length * 3 / 4), 'bytes');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos/remisiones?incluir=xml,kude",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos",
+                "remisiones"
+              ],
+              "query": [
+                {
+                  "key": "incluir",
+                  "value": "xml,kude"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"documentoOrigenId\": \"{{facturaId}}\",\n  \"motivo\": 1,\n  \"responsable\": 1,\n  \"kmRecorridos\": 400,\n  \"traslado\": {\n    \"tipoTransporte\": 1,\n    \"modalidad\": 1,\n    \"responsableFlete\": 5,\n    \"fechaInicio\": \"{{hoy}}\",\n    \"fechaFin\": \"{{manana}}\",\n    \"entrega\": {\n      \"direccion\": \"AVDA. MARISCAL LOPEZ\",\n      \"numeroCasa\": \"1500\",\n      \"departamentoCodigo\": 1,\n      \"departamentoDesc\": \"CAPITAL\",\n      \"ciudadCodigo\": 1,\n      \"ciudadDesc\": \"ASUNCION (DISTRITO)\"\n    },\n    \"vehiculo\": {\n      \"tipo\": \"CAMION\",\n      \"marca\": \"MERCEDES\",\n      \"tipoIdentificacion\": 2,\n      \"numero\": \"ABC123\"\n    },\n    \"transportista\": {\n      \"contribuyente\": true,\n      \"nombre\": \"ESPINOLA FLEITAS LUIS ERNESTO\",\n      \"ruc\": \"3479296\",\n      \"dv\": 1,\n      \"domicilioFiscal\": \"CARLOS ANTONIO LOPEZ 2157, SALTO DEL GUAIRA\",\n      \"chofer\": {\n        \"documento\": \"3000000\",\n        \"nombre\": \"HERMINIO BAEZ RIOS\",\n        \"direccion\": \"SALTO DEL GUAIRA\"\n      }\n    }\n  },\n  \"infoAdicional\": \"Prueba Postman: traslado de la factura {{facturaNumeroCompleto}}\",\n  \"enviar\": true,\n  \"notificarMail\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Esperar resultado — NR por venta",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('esperaDe', 'nr');",
+                  "if (pm.collectionVariables.get(pm.variables.get('esperaDe') + 'Estado') !== 'en_lote') { console.log('Ya tiene resultado: no hace falta esperar'); pm.execution.skipRequest(); }",
+                  "if (pm.collectionVariables.get('intentos_' + pm.variables.get('esperaDe'))) setTimeout(() => {}, 10000);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const j = pm.response.json();",
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const n = Number(pm.collectionVariables.get('intentos_nr') || 0) + 1;",
+                  "console.log('nr intento', n, j.estado, j.codigoRespuesta, j.mensajeRespuesta);",
+                  "if (j.estado === 'en_lote' && n < 8) {",
+                  "  pm.collectionVariables.set('intentos_nr', n);",
+                  "  pm.execution.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "  pm.collectionVariables.unset('intentos_nr');",
+                  "  pm.test('SIFEN aprobó (0260)', () => { pm.expect(j.estado).to.be.oneOf(['aprobado', 'aprobado_obs']); pm.expect(j.codigoRespuesta).to.eql('0260'); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos/{{nrId}}/enviar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos",
+                "{{nrId}}",
+                "enviar"
+              ]
+            },
+            "description": "En lote: solo consulta el resultado (nunca reenvía). Se repite cada 10 s hasta 8 veces."
+          }
+        },
+        {
+          "name": "NR suelta: traslado entre locales (motivo 7)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Creado', () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.test('Trae id, numeroCompleto y CDC de 44 dígitos', () => {",
+                  "  pm.expect(j.id).to.be.a('string');",
+                  "  pm.expect(j.numeroCompleto).to.match(/^\\d{3}-\\d{3}-\\d{7}$/);",
+                  "  pm.expect(j.cdc).to.match(/^\\d{44}$/);",
+                  "});",
+                  "pm.test('Tipo de documento 7', () => pm.expect(j.tipoDocumento).to.eql(7));",
+                  "pm.test('El CDC empieza con el tipo 07', () => pm.expect(j.cdc.slice(0, 2)).to.eql('07'));",
+                  "pm.test('No devuelve el XML ni datos internos', () => { pm.expect(j.xmlFirmado).to.be.undefined; pm.expect(j.datosJson).to.be.undefined; });",
+                  "pm.test('Estado esperado (aprobado o en lote)', () => pm.expect(j.estado).to.be.oneOf(['aprobado', 'aprobado_obs', 'en_lote']));",
+                  "if (['aprobado', 'aprobado_obs'].includes(j.estado)) pm.test('SIFEN aprobó en la misma solicitud (0260)', () => pm.expect(j.codigoRespuesta).to.eql('0260'));",
+                  "if (j.id) { pm.collectionVariables.set('nrSueltaEstado', j.estado); pm.collectionVariables.set('nrSueltaId', j.id); pm.collectionVariables.set('nrSueltaNumero', j.numero); pm.collectionVariables.set('nrSueltaNumeroCompleto', j.numeroCompleto); }",
+                  "console.log('nrSuelta', j.numeroCompleto, j.estado, j.codigoRespuesta, j.mensajeRespuesta);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos/remisiones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos",
+                "remisiones"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"receptor\": {\n    \"contribuyente\": true,\n    \"tipoOperacion\": 1,\n    \"ruc\": \"3479296\",\n    \"razonSocial\": \"ESPINOLA FLEITAS LUIS ERNESTO\",\n    \"direccion\": \"Asuncion\",\n    \"numeroCasa\": \"0\",\n    \"dv\": 1,\n    \"departamentoCodigo\": 1,\n    \"departamentoDesc\": \"CAPITAL\",\n    \"ciudadCodigo\": 1,\n    \"ciudadDesc\": \"ASUNCION (DISTRITO)\"\n  },\n  \"items\": [\n    {\n      \"descripcion\": \"Cajas de mercaderia\",\n      \"cantidad\": 10\n    }\n  ],\n  \"motivo\": 7,\n  \"kmRecorridos\": 25,\n  \"traslado\": {\n    \"tipoTransporte\": 1,\n    \"modalidad\": 1,\n    \"responsableFlete\": 5,\n    \"fechaInicio\": \"{{hoy}}\",\n    \"fechaFin\": \"{{manana}}\",\n    \"entrega\": {\n      \"direccion\": \"AVDA. MARISCAL LOPEZ\",\n      \"numeroCasa\": \"1500\",\n      \"departamentoCodigo\": 1,\n      \"departamentoDesc\": \"CAPITAL\",\n      \"ciudadCodigo\": 1,\n      \"ciudadDesc\": \"ASUNCION (DISTRITO)\"\n    },\n    \"vehiculo\": {\n      \"tipo\": \"CAMION\",\n      \"marca\": \"MERCEDES\",\n      \"tipoIdentificacion\": 2,\n      \"numero\": \"ABC123\"\n    },\n    \"transportista\": {\n      \"contribuyente\": true,\n      \"nombre\": \"ESPINOLA FLEITAS LUIS ERNESTO\",\n      \"ruc\": \"3479296\",\n      \"dv\": 1,\n      \"domicilioFiscal\": \"CARLOS ANTONIO LOPEZ 2157, SALTO DEL GUAIRA\",\n      \"chofer\": {\n        \"documento\": \"3000000\",\n        \"nombre\": \"HERMINIO BAEZ RIOS\",\n        \"direccion\": \"SALTO DEL GUAIRA\"\n      }\n    }\n  },\n  \"enviar\": true,\n  \"notificarMail\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Esperar resultado — NR suelta",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('esperaDe', 'nrSuelta');",
+                  "if (pm.collectionVariables.get(pm.variables.get('esperaDe') + 'Estado') !== 'en_lote') { console.log('Ya tiene resultado: no hace falta esperar'); pm.execution.skipRequest(); }",
+                  "if (pm.collectionVariables.get('intentos_' + pm.variables.get('esperaDe'))) setTimeout(() => {}, 10000);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const j = pm.response.json();",
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const n = Number(pm.collectionVariables.get('intentos_nrSuelta') || 0) + 1;",
+                  "console.log('nrSuelta intento', n, j.estado, j.codigoRespuesta, j.mensajeRespuesta);",
+                  "if (j.estado === 'en_lote' && n < 8) {",
+                  "  pm.collectionVariables.set('intentos_nrSuelta', n);",
+                  "  pm.execution.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "  pm.collectionVariables.unset('intentos_nrSuelta');",
+                  "  pm.test('SIFEN aprobó (0260)', () => { pm.expect(j.estado).to.be.oneOf(['aprobado', 'aprobado_obs']); pm.expect(j.codigoRespuesta).to.eql('0260'); });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos/{{nrSueltaId}}/enviar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos",
+                "{{nrSueltaId}}",
+                "enviar"
+              ]
+            },
+            "description": "En lote: solo consulta el resultado (nunca reenvía). Se repite cada 10 s hasta 8 veces."
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Consultas y archivos",
+      "item": [
+        {
+          "name": "Detalle de la factura con ?incluir=xml,kude",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "",
+                  "const j = pm.response.json();",
+                  "pm.test('Detalle aprobado', () => pm.expect(j.estado).to.eql('aprobado'));",
+                  "pm.test('XML y KuDE presentes', () => { pm.expect(j.xml).to.include(j.cdc); pm.expect(j.kude.base64.slice(0, 6)).to.eql('JVBERi'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos/{{facturaId}}?incluir=xml,kude",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos",
+                "{{facturaId}}"
+              ],
+              "query": [
+                {
+                  "key": "incluir",
+                  "value": "xml,kude"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Listar por número",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('Aparece la factura', () => pm.expect(pm.response.json().map((d) => d.id)).to.include(pm.collectionVariables.get('facturaId')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos?q={{facturaNumeroCompleto}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "{{facturaNumeroCompleto}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Listar notas de remisión",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('Solo tipo 7', () => pm.response.json().forEach((d) => pm.expect(d.tipoDocumento).to.eql(7)));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos?tipo=7",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos"
+              ],
+              "query": [
+                {
+                  "key": "tipo",
+                  "value": "7"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "KuDE A4 (PDF) de la factura crédito",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('Es PDF', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('pdf'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos/{{creditoId}}/kude",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos",
+                "{{creditoId}}",
+                "kude"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Consultar el CDC en SIFEN (0422)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.text().slice(0, 400));",
+                  "pm.test('Encontrado (0422)', () => pm.expect(pm.response.text()).to.include('0422'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos/{{facturaId}}/consultar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos",
+                "{{facturaId}}",
+                "consultar"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Documento inexistente → 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404', () => pm.response.to.have.status(404));",
+                  "",
+                  "pm.test('Respuesta JSON con \"error\"', () => pm.expect(pm.response.json()).to.have.property('error'));",
+                  "pm.test('No consumió número (no trae id ni cdc)', () => { const j = pm.response.json(); pm.expect(j.id).to.be.undefined; pm.expect(j.cdc).to.be.undefined; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/documentos/no-existe-123",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "documentos",
+                "no-existe-123"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "variable": []
+}

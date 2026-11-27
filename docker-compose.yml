@@ -1,0 +1,49 @@
+# Uso en el servidor:
+#   docker network create proxy          (una sola vez; red compartida con el proxy HTTPS)
+#   cp .env.production.example .env      (y completar los valores)
+#   docker compose up -d --build
+# Pruebas y producción son dos instalaciones separadas de este mismo archivo, cada una con su
+# carpeta, su .env (COMPOSE_PROJECT_NAME, APP_PORT, DB_DATA_DIR, SIFEN_AMBIENTES) y su base.
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: kuatiahub
+      POSTGRES_USER: kuatiahub
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD en .env}
+    volumes:
+      - ${DB_DATA_DIR:-/srv/containers/kuatiahub/postgres}:/var/lib/postgresql/data
+    networks: [interna]
+    # Sin "ports": la base no es accesible desde fuera de Docker
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kuatiahub -d kuatiahub"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits: { cpus: "1", memory: 2g }
+
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://kuatiahub:${POSTGRES_PASSWORD}@db:5432/kuatiahub
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [interna, proxy]
+    # APP_BIND=0.0.0.0 para probar desde la LAN; 127.0.0.1 cuando haya proxy HTTPS
+    ports:
+      # APP_PORT: puerto en el servidor (pruebas 4000, producción 4001); dentro del contenedor siempre 4000
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-4000}:4000"
+    deploy:
+      resources:
+        limits: { cpus: "1", memory: 1g }
+
+networks:
+  interna: {}
+  proxy:
+    external: true

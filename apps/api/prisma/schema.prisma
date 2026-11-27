@@ -1,0 +1,291 @@
+// Modelo de datos multiempresa.
+// En desarrollo usa SQLite; para producción cambiar provider a "postgresql".
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Empresa {
+  id                  String   @id @default(cuid())
+  ruc                 String   @unique // sin DV, ej: "80012345"
+  dv                  Int
+  razonSocial         String
+  nombreFantasia      String?
+  tipoContribuyente   Int      @default(2) // 1 = Persona física, 2 = Persona jurídica
+  tipoRegimen         Int? // cTipReg (opcional)
+  direccion           String
+  numeroCasa          String   @default("0")
+  departamentoCodigo  Int
+  departamentoDesc    String
+  ciudadCodigo        Int
+  ciudadDesc          String
+  telefono            String
+  email               String
+  actividadCodigo     String
+  actividadDesc       String
+  actividadesSecundarias String @default("[]") // JSON [{codigo, descripcion}]: SIFEN admite hasta 9 actividades en total
+  tipoImpuesto        Int      @default(1) // iTImp (D013): 1 IVA, 5 IVA-Renta
+  ambiente            String   @default("test") // "test" | "prod"
+  soloPruebas         Boolean  @default(true) // bloqueo: impide producción hasta que el superadmin lo quite
+  // Envío asincrónico por lote (siRecepLoteDE). Se activa solo si SIFEN responde 1264 al envío sincrónico
+  envioLote           Boolean  @default(false)
+  idCsc               String   @default("0001")
+  cscCifrado          String? // CSC entregado por la DNIT, cifrado
+  certificadoCifrado  String? // archivo .p12 cifrado (base64)
+  certPasswordCifrado String?
+  certificadoTitular  String?
+  certificadoVence    DateTime?
+  apiKeyHash          String?  @unique
+  apiKeyPrefijo       String?
+  activa              Boolean  @default(true)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  usuarios     Usuario[] // (obsoleto) relación antigua de un solo usuario-empresa
+  asignaciones UsuarioEmpresa[]
+  timbrados    Timbrado[]
+  inutilizaciones Inutilizacion[]
+  configCorreo ConfigCorreo?
+  clientes     Cliente[]
+  productos    Producto[]
+  documentos   Documento[]
+  plantillas   Plantilla[]
+}
+
+// Diseño de impresión (KuDE en PDF) de los documentos electrónicos de una empresa.
+// Sin código: solo opciones. Se usa la marcada "porDefecto" para cada tipo de documento.
+model Plantilla {
+  id               String   @id @default(cuid())
+  empresaId        String
+  empresa          Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  nombre           String
+  tipoDocumento    Int      @default(1) // 1 FE, 4 AFE, 5 NCE, 6 NDE, 7 NRE
+  formato          String   @default("A4") // "A4" | "TICKET" (80 mm)
+  fuente           String   @default("Helvetica") // "Helvetica" | "Times" | "Courier"
+  colorPrincipal   String   @default("#0f766e")
+  logo             Bytes?
+  logoMime         String?
+  textoEncabezado  String? // línea extra bajo los datos del emisor (ej: sucursales)
+  textoPie         String? // ej: "Gracias por su compra"
+  mostrarCodigo    Boolean  @default(true)
+  mostrarDescuento Boolean  @default(true)
+  mostrarActividad Boolean  @default(true)
+  porDefecto       Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@unique([empresaId, nombre])
+}
+
+// Roles:
+//  superadmin = superusuario del intermediario (todas las empresas)
+//  admin      = administrador de una o más empresas asignadas
+//  usuario    = usuario de exactamente una empresa
+model Usuario {
+  id           String           @id @default(cuid())
+  email        String           @unique // usuario o correo para iniciar sesión
+  passwordHash String
+  nombre       String
+  rol          String           @default("usuario")
+  activo       Boolean          @default(true)
+  empresaId    String? // (obsoleto) se migra a asignaciones al arrancar
+  empresa      Empresa?         @relation(fields: [empresaId], references: [id])
+  asignaciones UsuarioEmpresa[]
+  createdAt    DateTime         @default(now())
+}
+
+model UsuarioEmpresa {
+  usuarioId String
+  empresaId String
+  usuario   Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  empresa   Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([usuarioId, empresaId])
+}
+
+model Timbrado {
+  id              String   @id @default(cuid())
+  empresaId       String
+  empresa         Empresa  @relation(fields: [empresaId], references: [id])
+  numero          String // 8 dígitos
+  fechaInicio     DateTime
+  tipoDocumento   Int      @default(1) // 1 = Factura electrónica
+  establecimiento String   @default("001")
+  puntoExpedicion String   @default("001")
+  rangoDesde      Int      @default(1)
+  rangoHasta      Int      @default(9999999)
+  ultimoNumero    Int      @default(0)
+  activo          Boolean  @default(true)
+  createdAt       DateTime @default(now())
+
+  documentos Documento[]
+  inutilizaciones Inutilizacion[]
+
+  @@unique([empresaId, numero, tipoDocumento, establecimiento, puntoExpedicion])
+}
+
+model Cliente {
+  id                String   @id @default(cuid())
+  empresaId         String
+  empresa           Empresa  @relation(fields: [empresaId], references: [id])
+  contribuyente     Boolean  @default(true) // iNatRec 1 = contribuyente, 2 = no contribuyente
+  tipoContribuyente Int? // 1 física, 2 jurídica
+  ruc               String?
+  dv                Int?
+  tipoDocIdentidad  Int? // 1 Cédula paraguaya, 2 Pasaporte, ...
+  numeroDocumento   String?
+  razonSocial       String
+  tipoOperacion     Int      @default(2) // 1 B2B, 2 B2C, 3 B2G, 4 B2F
+  email             String?
+  telefono          String?
+  direccion         String?
+  numeroCasa        String?
+  pais              String   @default("PRY") // ISO alfa-3 (B2F: país del cliente del exterior)
+  createdAt         DateTime @default(now())
+}
+
+model Producto {
+  id           String   @id @default(cuid())
+  empresaId    String
+  empresa      Empresa  @relation(fields: [empresaId], references: [id])
+  codigo       String
+  descripcion  String
+  unidadMedida Int      @default(77) // 77 = UNI
+  precio       Float // precio unitario IVA incluido
+  tasaIva      Int      @default(10) // 10, 5 o 0 (exento)
+  codigoBarras String? // se informa en dInfItem y se imprime en el KuDE
+  activo       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  @@unique([empresaId, codigo])
+}
+
+model Documento {
+  id               String   @id @default(cuid())
+  empresaId        String
+  empresa          Empresa  @relation(fields: [empresaId], references: [id])
+  timbradoId       String
+  timbrado         Timbrado @relation(fields: [timbradoId], references: [id])
+  tipoDocumento    Int      @default(1)
+  // Nota de crédito: id del documento (factura) que acredita
+  documentoOrigenId String?
+  numero           Int
+  numeroCompleto   String // 001-001-0000001
+  cdc              String   @unique
+  codigoSeguridad  String
+  fechaEmision     DateTime
+  receptorNombre   String
+  receptorDoc      String
+  moneda           String   @default("PYG")
+  totalGeneral     Float
+  totalIva         Float
+  // generado | enviado | en_lote | aprobado | aprobado_obs | rechazado | cancelado | error_envio
+  estado           String   @default("generado")
+  xmlFirmado       String
+  qrUrl            String
+  datosJson        String // snapshot de emisor/receptor/ítems para el KuDE
+  codigoRespuesta  String?
+  mensajeRespuesta String?
+  protocolo        String?
+  respuestaXml     String?
+  enviadoAt        DateTime?
+  // Envío por lote: número de lote (dProtConsLote) mientras SIFEN lo procesa (estado "en_lote")
+  loteProtocolo    String?
+  // Envío del KuDE por correo al cliente. notificarMail: null = según la empresa (envío automático)
+  notificarMail    Boolean?
+  correoEstado     String? // enviado | error | sin_correo
+  correoPara       String?
+  correoMensaje    String?
+  correoEnviadoAt  DateTime?
+  createdAt        DateTime @default(now())
+
+  eventos       Evento[]
+  transmisiones TransmisionSifen[]
+
+  @@index([empresaId, createdAt])
+  @@unique([timbradoId, numero]) // nunca dos documentos con el mismo número en la misma caja y timbrado
+}
+
+/// Historial de cada transmisión de un documento a SIFEN (conservación de XML: nunca se borra ni se modifica).
+/// Guarda el XML enviado y la respuesta aunque el documento después se corrija y se reenvíe.
+model TransmisionSifen {
+  id            String    @id @default(cuid())
+  empresaId     String
+  documentoId   String
+  documento     Documento @relation(fields: [documentoId], references: [id])
+  tipo          String // sincronico | lote | consulta_lote
+  xmlEnviado    String? // DE firmado transmitido (null en consulta_lote)
+  respuesta     String? // XML de respuesta de SIFEN
+  estado        String? // dEstRes del DE (Aprobado, Rechazado...) o "error" si no hubo respuesta
+  codigo        String?
+  mensaje       String?
+  loteProtocolo String?
+  createdAt     DateTime  @default(now())
+
+  @@index([documentoId, createdAt])
+  @@index([empresaId, createdAt])
+}
+
+model Evento {
+  id          String    @id @default(cuid())
+  documentoId String
+  documento   Documento @relation(fields: [documentoId], references: [id])
+  tipo        String // cancelacion
+  motivo      String
+  estado      String // aprobado | rechazado | error
+  mensaje     String?
+  xml         String
+  respuesta   String?
+  createdAt   DateTime  @default(now())
+}
+
+/**
+ * Inutilización de números ante SIFEN (evento rGeVeInu): rango de números de un timbrado,
+ * caja y tipo de documento que no se usaron (o cuyos documentos fueron rechazados) y no se usarán.
+ */
+model Inutilizacion {
+  id          String   @id @default(cuid())
+  empresaId   String
+  empresa     Empresa  @relation(fields: [empresaId], references: [id])
+  timbradoId  String
+  timbrado    Timbrado @relation(fields: [timbradoId], references: [id])
+  desde       Int
+  hasta       Int
+  motivo      String
+  estado      String // enviando | aprobado | rechazado | error
+  codigo      String?
+  mensaje     String?
+  idEvento    Int
+  xml         String
+  respuesta   String?
+  usuario     String?
+  createdAt   DateTime @default(now())
+
+  @@index([timbradoId, desde, hasta])
+}
+
+/**
+ * Servidor de correo (SMTP) de la empresa, para enviar el KuDE (PDF) y el XML al cliente.
+ * Tabla aparte de Empresa: así la contraseña nunca queda en la copia del emisor que guarda cada documento.
+ */
+model ConfigCorreo {
+  empresaId       String   @id
+  empresa         Empresa  @relation(fields: [empresaId], references: [id])
+  host            String
+  puerto          Int      @default(587)
+  seguro          Boolean  @default(false) // true = TLS directo (puerto 465); false = STARTTLS
+  usuario         String?
+  passwordCifrado String?
+  remitente       String // correo "De:"
+  remitenteNombre String?
+  copiaOculta     String? // copia oculta (CCO) de cada envío, opcional
+  envioAutomatico Boolean  @default(false) // enviar al aprobarse aunque la API no pida notificarMail
+  activo          Boolean  @default(true)
+  updatedAt       DateTime @updatedAt
+}

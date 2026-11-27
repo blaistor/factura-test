@@ -1,0 +1,9 @@
+**/node_modules
+**/dist
+apps/api/.env
+apps/api/prisma/*.db
+apps/api/prisma/*.db-journal
+.env
+.env.*
+!.env.production.example
+.git
